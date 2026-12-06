@@ -12,30 +12,35 @@ def ascii(number):
     return chr(number + 65)
 
 def feedback(guess_word, target_word):
-    '''
-        This function I cpoied from the wordle server file.
-        It simulates the feedback that would be returned given a particle guess and target.
-    '''
-    hidden_letters_used = [False, False, False, False, False]
-    guess_letters_used = [False, False, False, False, False]
-    colors = ["_", "_", "_", "_", "_"]
+    """Return Wordle feedback for words of equal length."""
+    if len(guess_word) != len(target_word):
+        raise ValueError("Guess and target must have equal lengths")
 
-    # Go through the guess and make any matches green
-    for letter in range(5):
-        if guess_word[letter] == target_word[letter]:
-            hidden_letters_used[letter] = True
-            guess_letters_used[letter] = True
-            colors[letter] = "G"
+    word_length = len(guess_word)
+    hidden_letters_used = [False] * word_length
+    guess_letters_used = [False] * word_length
+    colors = ["_"] * word_length
 
-    # Then go through the guess and make any remaining matches yellow
-    for letter in range(5):
-        if guess_letters_used[letter] == False:
-            for possible_match in range(5):
-                if guess_letters_used[letter] == False and target_word[possible_match] == guess_word[letter] and \
-                        hidden_letters_used[possible_match] == False:
-                    guess_letters_used[letter] = True
-                    hidden_letters_used[possible_match] = True
-                    colors[letter] = "Y"
+    # Mark exact matches as green.
+    for i in range(word_length):
+        if guess_word[i] == target_word[i]:
+            hidden_letters_used[i] = True
+            guess_letters_used[i] = True
+            colors[i] = "G"
+
+    # Mark remaining matches as yellow, respecting duplicates.
+    for i in range(word_length):
+        if not guess_letters_used[i]:
+            for j in range(word_length):
+                if (
+                    not hidden_letters_used[j]
+                    and target_word[j] == guess_word[i]
+                ):
+                    guess_letters_used[i] = True
+                    hidden_letters_used[j] = True
+                    colors[i] = "Y"
+                    break
+
     return "".join(colors)
 
 class WordleSolver:
@@ -48,10 +53,19 @@ class WordleSolver:
         '''
         self.word_list = word_list
         self.available_words = word_list.copy()
-        self.knowns = [""] * 5
+
+        self.word_length = len(word_list[0]) if word_list else 0
+
+        if any(len(word) != self.word_length for word in word_list):
+            raise ValueError("All words must have the same length")
+
+        self.knowns = [""] * self.word_length
         self.min_count = [0] * 26
-        self.max_count = [6] * 26
-        self.incorrect = [[False for _ in range(5)] for _ in range(26)]
+        self.max_count = [self.word_length] * 26
+        self.incorrect = [
+            [False for _ in range(self.word_length)]
+            for _ in range(26)
+        ]
         self.first_guess = True
 
 
@@ -111,9 +125,12 @@ class WordleSolver:
             corresponding letters in guess are colored yellow, green, or blank resp.
         '''
 
+        if len(guess) != self.word_length or len(outcome) != self.word_length:
+            raise ValueError("Guess and outcome must match the configured word length")
+
         # handles the positional data from the outcome
         guess_letters = set()
-        for i in range(5):
+        for i in range(self.word_length):
             guess_letters.add(guess[i])
             if outcome[i] == 'G':
                 self.knowns[i] = guess[i]
@@ -149,7 +166,7 @@ class WordleSolver:
             bad_word = False
 
             # checks if known letters match
-            for i in range(5):
+            for i in range(self.word_length):
                 if self.knowns[i] != "" and self.knowns[i] != word[i]:
                     bad_word = True
                     break
@@ -166,7 +183,7 @@ class WordleSolver:
                 continue
 
             # checks if incorrect letters are present
-            for i in range(5):
+            for i in range(self.word_length):
                 if self.incorrect[num(word[i])][i]:
                     bad_word = True
                     break
@@ -174,7 +191,7 @@ class WordleSolver:
                 continue
 
             # checks if max counts are exceeded
-            for i in range(5):
+            for i in range(self.word_length):
                 if word.count(word[i]) > self.max_count[num(word[i])]:
                     bad_word = True
                     break
@@ -212,14 +229,14 @@ class WordleSolver:
         colors = ["_", "_", "_", "_", "_"]
 
         # Go through the guess and make any matches green
-        for letter in range(5):
+        for i in range(self.word_length):
             if guess_word[letter] == hidden_word[letter]:
                 hidden_letters_used[letter] = True
                 guess_letters_used[letter] = True
                 colors[letter] = "G"
 
         # Then go through the guess and make any remaining matches yellow
-        for letter in range(5):
+        for i in range(self.word_length):
             if guess_letters_used[letter] == False:
                 for possible_match in range(5):
                     if guess_letters_used[letter] == False and hidden_word[possible_match] == guess_word[letter] and \
